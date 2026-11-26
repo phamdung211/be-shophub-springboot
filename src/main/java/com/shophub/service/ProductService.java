@@ -1,0 +1,286 @@
+package com.shophub.service;
+
+import com.shophub.exception.ProductNotFoundException;
+import com.shophub.model.Product;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+/**
+ * Lớp dịch vụ quản lý danh mục sản phẩm ShopHub trên bộ nhớ.
+ * Áp dụng Collection Framework (List, Map), Generics, Stream API, Optional và đọc file CSV.
+ */
+public class ProductService {
+
+    private final List<Product> products = new ArrayList<>();
+
+    public ProductService() {
+    }
+
+    /**
+     * Lấy toàn bộ danh sách sản phẩm hiện có (bản sao an toàn).
+     */
+    public List<Product> getAll() {
+        return new ArrayList<>(products);
+    }
+
+    /**
+     * Tìm sản phẩm theo ID bọc trong Optional (tránh lỗi NullPointerException).
+     */
+    public Optional<Product> findById(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        return products.stream()
+                .filter(p -> Objects.equals(p.getId(), id))
+                .findFirst();
+    }
+
+    /**
+     * Lấy sản phẩm theo ID. Nếu không tìm thấy, ném Custom Exception ProductNotFoundException.
+     */
+    public Product getById(Long id) {
+        return findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+    }
+
+    /**
+     * Thêm mới một sản phẩm vào danh sách.
+     */
+    public Product add(Product product) {
+        if (product == null) {
+            throw new IllegalArgumentException("Sản phẩm thêm mới không được null.");
+        }
+        if (product.getId() == null) {
+            throw new IllegalArgumentException("Sản phẩm phải có ID xác định.");
+        }
+        boolean exists = products.stream()
+                .anyMatch(p -> Objects.equals(p.getId(), product.getId()));
+        if (exists) {
+            throw new IllegalArgumentException("Sản phẩm với ID " + product.getId() + " đã tồn tại.");
+        }
+        products.add(product);
+        return product;
+    }
+
+    /**
+     * Xóa sản phẩm theo ID.
+     */
+    public boolean removeById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        return products.removeIf(p -> Objects.equals(p.getId(), id));
+    }
+
+    /**
+     * Lọc sản phẩm theo danh mục (Category) bằng Stream filter.
+     */
+    public List<Product> filterByCategory(String category) {
+        if (category == null || category.isBlank()) {
+            return getAll();
+        }
+        return products.stream()
+                .filter(p -> p.getCategory() != null && p.getCategory().equalsIgnoreCase(category.trim()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Tìm kiếm sản phẩm theo từ khóa (trong tiêu đề hoặc mô tả) không phân biệt hoa thường.
+     */
+    public List<Product> search(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return getAll();
+        }
+        String lowerKeyword = keyword.trim().toLowerCase();
+        return products.stream()
+                .filter(p -> (p.getTitle() != null && p.getTitle().toLowerCase().contains(lowerKeyword))
+                        || (p.getDescription() != null && p.getDescription().toLowerCase().contains(lowerKeyword)))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Lọc danh sách sản phẩm còn hàng trong kho (stock > 0).
+     */
+    public List<Product> getInStock() {
+        return products.stream()
+                .filter(Product::isInStock)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Lấy Top N sản phẩm có giá bán cao nhất (sắp xếp giảm dần bằng Stream sorted).
+     */
+    public List<Product> getTopMostExpensive(int limit) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        return products.stream()
+                .sorted(Comparator.comparingLong(Product::getPrice).reversed())
+                .limit(limit)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Gom nhóm các sản phẩm theo từng danh mục bằng Stream groupingBy (trả về Map).
+     */
+    public Map<String, List<Product>> groupByCategory() {
+        return products.stream()
+                .collect(Collectors.groupingBy(
+                        p -> p.getCategory() != null ? p.getCategory() : "Khác",
+                        Collectors.toList()
+                ));
+    }
+
+    /**
+     * Chuyển danh sách sản phẩm sang HashMap tra cứu nhanh theo ID: O(1).
+     */
+    public Map<Long, Product> getProductMapById() {
+        return products.stream()
+                .collect(Collectors.toMap(
+                        Product::getId,
+                        p -> p,
+                        (existing, replacement) -> existing,
+                        HashMap::new
+                ));
+    }
+
+    /**
+     * Tính tổng giá trị toàn bộ kho hàng (Stream mapToDouble & sum).
+     */
+    public double calculateTotalInventoryValue() {
+        return products.stream()
+                .mapToDouble(p -> (double) p.getPrice() * p.getStock())
+                .sum();
+    }
+
+    /**
+     * Nạp danh sách sản phẩm từ file CSV sử dụng try-with-resources và BufferedReader.
+     * Tự động bỏ qua dòng tiêu đề, bỏ qua dòng rỗng hoặc dòng dữ liệu lỗi mà không làm sập chương trình.
+     *
+     * @param resourceOrFilePath Đường dẫn file tương đối/tuyệt đối hoặc tên tài nguyên trong classpath
+     * @return Số lượng sản phẩm nạp thành công
+     */
+    public int loadFromCsv(String resourceOrFilePath) {
+        if (resourceOrFilePath == null || resourceOrFilePath.isBlank()) {
+            throw new IllegalArgumentException("Đường dẫn file CSV không được rỗng.");
+        }
+
+        try (BufferedReader reader = openReader(resourceOrFilePath)) {
+            String line;
+            int lineNumber = 0;
+            int loadedCount = 0;
+
+            while ((line = reader.readLine()) != null) {
+                lineNumber++;
+                String trimmed = line.trim();
+
+                // Bỏ qua dòng trống
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+
+                // Dòng đầu tiên là header -> Bỏ qua
+                if (lineNumber == 1 && (trimmed.toLowerCase().startsWith("id,") || trimmed.toLowerCase().startsWith("id;"))) {
+                    continue;
+                }
+
+                Product product = parseCsvLine(trimmed, lineNumber);
+                if (product != null) {
+                    try {
+                        add(product);
+                        loadedCount++;
+                    } catch (IllegalArgumentException ex) {
+                        System.err.printf("[Cảnh báo] Bỏ qua sản phẩm tại dòng %d: %s%n", lineNumber, ex.getMessage());
+                    }
+                }
+            }
+
+            return loadedCount;
+        } catch (IOException e) {
+            System.err.printf("[Lỗi I/O] Không thể đọc file CSV: %s (%s)%n", resourceOrFilePath, e.getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Mở luồng BufferedReader từ tệp hệ thống hoặc classpath resource.
+     */
+    private BufferedReader openReader(String pathStr) throws IOException {
+        Path path = Paths.get(pathStr);
+        if (Files.exists(path)) {
+            return Files.newBufferedReader(path, StandardCharsets.UTF_8);
+        }
+
+        // Thử tìm trong Classpath
+        InputStream is = getClass().getClassLoader().getResourceAsStream(pathStr.replace('\\', '/'));
+        if (is != null) {
+            return new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
+        }
+
+        // Thử thêm tiền tố data/ hoặc src/main/resources/
+        File directFile = new File(pathStr);
+        if (directFile.exists()) {
+            return Files.newBufferedReader(directFile.toPath(), StandardCharsets.UTF_8);
+        }
+
+        throw new IOException("Tệp không tồn tại ở hệ thống tệp lẫn Classpath: " + pathStr);
+    }
+
+    /**
+     * Parse một dòng CSV thành đối tượng Product an toàn, bẫy lỗi NumberFormatException.
+     */
+    private Product parseCsvLine(String line, int lineNumber) {
+        String[] parts = line.split(",", -1);
+        if (parts.length < 10) {
+            System.err.printf("[Cảnh báo] Bỏ qua dòng %d do thiếu cột (yêu cầu ít nhất 10 cột, có %d): %s%n",
+                    lineNumber, parts.length, line);
+            return null;
+        }
+
+        try {
+            Long id = Long.parseLong(parts[0].trim());
+            String title = parts[1].trim();
+            String description = parts[2].trim();
+            long price = (long) Double.parseDouble(parts[3].trim());
+            double discountPercentage = Double.parseDouble(parts[4].trim());
+            double rating = Double.parseDouble(parts[5].trim());
+            int stock = Integer.parseInt(parts[6].trim());
+            String brand = parts[7].trim();
+            String category = parts[8].trim();
+            String thumbnail = parts[9].trim();
+
+            return new Product(id, title, description, price, discountPercentage, rating, stock, brand, category, thumbnail, new String[0]);
+        } catch (NumberFormatException ex) {
+            System.err.printf("[Cảnh báo] Lỗi định dạng số tại dòng %d: %s (Chi tiết: %s)%n", lineNumber, line, ex.getMessage());
+            return null;
+        } catch (IllegalArgumentException ex) {
+            System.err.printf("[Cảnh báo] Lỗi dữ liệu nghiệp vụ tại dòng %d: %s (%s)%n", lineNumber, line, ex.getMessage());
+            return null;
+        }
+    }
+
+    public int count() {
+        return products.size();
+    }
+
+    public void clear() {
+        products.clear();
+    }
+}

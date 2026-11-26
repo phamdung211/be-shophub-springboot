@@ -1,0 +1,6 @@
+id,title,description,price,discountPercentage,rating,stock,brand,category,thumbnail
+1,iPhone 15 Pro Max,Flagship Apple,29990000,5.0,4.8,45,Apple,Điện thoại,https://cdn.dummyjson.com/products/images/smartphones/iPhone%2013%20Pro/thumbnail.png
+CORRUPT_ROW_WITHOUT_ENOUGH_COLUMNS,invalid,short
+2,MacBook Pro M3,Laptop cao cấp,INVALID_PRICE,0.0,4.9,12,Apple,Laptop,https://cdn.dummyjson.com/products/images/laptops/Apple%20MacBook%20Pro%2014%20Inch%20Space%20Grey/thumbnail.png
+
+3,Chuột Logitech MX Master 3S,Chuột cao cấp,2190000,10.0,4.7,50,Logitech,Phụ kiện,https://dummyjson.com/image/400x400/282828?text=Logitech+MX

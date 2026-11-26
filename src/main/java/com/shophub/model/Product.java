@@ -185,6 +185,19 @@ public class Product extends BaseEntity {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Product product = (Product) o;
+        return getId() != null && java.util.Objects.equals(getId(), product.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(getId());
+    }
+
+    @Override
     public String toString() {
         return "Product{" +
                 "id=" + getId() +
