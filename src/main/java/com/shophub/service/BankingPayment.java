@@ -6,12 +6,23 @@ package com.shophub.service;
 public class BankingPayment implements PaymentProcessor {
 
     private final String bankCode;
+    private String accountNumber;
 
     public BankingPayment(String bankCode) {
         if (bankCode == null || bankCode.isBlank()) {
             throw new IllegalArgumentException("Mã ngân hàng không được để trống.");
         }
         this.bankCode = bankCode.trim().toUpperCase();
+        this.accountNumber = "";
+    }
+
+    public BankingPayment(String accountNumber, String bankCode) {
+        this(bankCode);
+        this.accountNumber = accountNumber != null ? accountNumber.trim() : "";
+    }
+
+    public String getAccountNumber() {
+        return accountNumber;
     }
 
     public String getBankCode() {

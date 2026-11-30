@@ -90,6 +90,20 @@ public class ProductService {
     }
 
     /**
+     * Xóa sản phẩm theo ID (ném ngoại lệ ProductNotFoundException nếu không tìm thấy).
+     */
+    public boolean deleteById(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("ID sản phẩm cần xóa không được null.");
+        }
+        boolean exists = products.stream().anyMatch(p -> Objects.equals(p.getId(), id));
+        if (!exists) {
+            throw new ProductNotFoundException(id);
+        }
+        return products.removeIf(p -> Objects.equals(p.getId(), id));
+    }
+
+    /**
      * Lọc sản phẩm theo danh mục (Category) bằng Stream filter.
      */
     public List<Product> filterByCategory(String category) {
@@ -278,6 +292,14 @@ public class ProductService {
 
     public int count() {
         return products.size();
+    }
+
+    public int size() {
+        return products.size();
+    }
+
+    public int loadFromCsv(Path path) {
+        return loadFromCsv(path != null ? path.toString() : "");
     }
 
     public void clear() {

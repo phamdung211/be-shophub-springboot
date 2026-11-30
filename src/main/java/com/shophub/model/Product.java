@@ -30,6 +30,10 @@ public class Product extends BaseEntity {
         this(id, title, "", price, discountPercentage, 0.0, stock, "", category, "", new String[0]);
     }
 
+    public Product(Long id, String title, long price, int stock, String category) {
+        this(id, title, price, 0.0, stock, category);
+    }
+
     public Product(Long id, String title, String description, long price, double discountPercentage,
                    double rating, int stock, String brand, String category, String thumbnail, String[] images) {
         super(id);
