@@ -1,5 +1,7 @@
 package com.shophub;
 
+import com.shophub.config.DbConnection;
+import com.shophub.dao.JdbcProductDao;
 import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.CartItem;
 import com.shophub.model.Product;
@@ -15,6 +17,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -29,7 +33,7 @@ import java.util.stream.Collectors;
 public class ShopHubCliApp {
 
     private static final Scanner scanner = new Scanner(System.in);
-    private static final ProductService productService = new ProductService();
+    private static ProductService productService = new ProductService();
     private static final CartService cartService = new CartService();
     private static final List<CartItem> cart = new ArrayList<>();
 
@@ -68,6 +72,18 @@ public class ShopHubCliApp {
     }
 
     public static void initData() {
+        try (Connection conn = DbConnection.getConnection()) {
+            if (conn != null && !conn.isClosed()) {
+                productService = new ProductService(new JdbcProductDao());
+                int count = productService.count();
+                System.out.printf(" >> [Hệ thống] Đã kết nối SQL Server (%s) - Hiện có %d sản phẩm.%n", conn.getCatalog(), count);
+                return;
+            }
+        } catch (SQLException e) {
+            System.out.printf(" >> [Cảnh báo] Không thể kết nối SQL Server (%s). Chuyển sang chế độ CSV/RAM.%n", e.getMessage());
+        }
+
+        productService = new ProductService();
         productService.clear();
 
         // 1. Thử nạp từ data/products.csv hoặc src/main/resources/data/products.csv
@@ -146,8 +162,8 @@ public class ShopHubCliApp {
         String category = promptString("Nhập danh mục sản phẩm: ");
 
         Product newProduct = new Product(nextId, title, price, stock, category);
-        productService.add(newProduct);
-        System.out.printf(" >> Thêm mới thành công sản phẩm: [ID: %d] %s%n", nextId, title);
+        Product saved = productService.add(newProduct);
+        System.out.printf(" >> Thêm mới thành công sản phẩm: [ID: %d] %s%n", saved.getId(), saved.getTitle());
     }
 
     // 3. Sửa thông tin sản phẩm
@@ -194,6 +210,7 @@ public class ShopHubCliApp {
             }
         }
 
+        productService.update(p);
         System.out.println(" >> Cập nhật thông tin thành công!");
     }
 

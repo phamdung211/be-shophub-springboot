@@ -1,5 +1,6 @@
 package com.shophub.service;
 
+import com.shophub.dao.JdbcProductDao;
 import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.Product;
 
@@ -29,14 +30,27 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     private final List<Product> products = new ArrayList<>();
+    private final JdbcProductDao jdbcProductDao;
 
     public ProductService() {
+        this.jdbcProductDao = null;
+    }
+
+    public ProductService(JdbcProductDao jdbcProductDao) {
+        this.jdbcProductDao = jdbcProductDao;
+    }
+
+    public boolean isUsingDatabase() {
+        return jdbcProductDao != null;
     }
 
     /**
-     * Lấy toàn bộ danh sách sản phẩm hiện có (bản sao an toàn).
+     * Lấy toàn bộ danh sách sản phẩm hiện có (từ SQL Server nếu dùng JDBC, hoặc bản sao RAM).
      */
     public List<Product> getAll() {
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.findAll();
+        }
         return new ArrayList<>(products);
     }
 
@@ -46,6 +60,9 @@ public class ProductService {
     public Optional<Product> findById(Long id) {
         if (id == null) {
             return Optional.empty();
+        }
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.findById(id);
         }
         return products.stream()
                 .filter(p -> Objects.equals(p.getId(), id))
@@ -61,11 +78,14 @@ public class ProductService {
     }
 
     /**
-     * Thêm mới một sản phẩm vào danh sách.
+     * Thêm mới một sản phẩm (lưu vào SQL Server nếu dùng JDBC, hoặc thêm vào danh sách RAM).
      */
     public Product add(Product product) {
         if (product == null) {
             throw new IllegalArgumentException("Sản phẩm thêm mới không được null.");
+        }
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.insert(product);
         }
         if (product.getId() == null) {
             throw new IllegalArgumentException("Sản phẩm phải có ID xác định.");
@@ -80,11 +100,33 @@ public class ProductService {
     }
 
     /**
+     * Cập nhật sản phẩm theo ID.
+     */
+    public boolean update(Product product) {
+        if (product == null || product.getId() == null) {
+            throw new IllegalArgumentException("Sản phẩm và ID không được null khi cập nhật.");
+        }
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.update(product);
+        }
+        for (int i = 0; i < products.size(); i++) {
+            if (Objects.equals(products.get(i).getId(), product.getId())) {
+                products.set(i, product);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Xóa sản phẩm theo ID.
      */
     public boolean removeById(Long id) {
         if (id == null) {
             return false;
+        }
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.deleteById(id);
         }
         return products.removeIf(p -> Objects.equals(p.getId(), id));
     }
@@ -95,6 +137,13 @@ public class ProductService {
     public boolean deleteById(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("ID sản phẩm cần xóa không được null.");
+        }
+        if (jdbcProductDao != null) {
+            boolean deleted = jdbcProductDao.deleteById(id);
+            if (!deleted) {
+                throw new ProductNotFoundException(id);
+            }
+            return true;
         }
         boolean exists = products.stream().anyMatch(p -> Objects.equals(p.getId(), id));
         if (!exists) {
@@ -110,7 +159,7 @@ public class ProductService {
         if (category == null || category.isBlank()) {
             return getAll();
         }
-        return products.stream()
+        return getAll().stream()
                 .filter(p -> p.getCategory() != null && p.getCategory().equalsIgnoreCase(category.trim()))
                 .collect(Collectors.toList());
     }
@@ -121,6 +170,9 @@ public class ProductService {
     public List<Product> search(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return getAll();
+        }
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.searchByTitle(keyword);
         }
         String lowerKeyword = keyword.trim().toLowerCase();
         return products.stream()
@@ -133,7 +185,7 @@ public class ProductService {
      * Lọc danh sách sản phẩm còn hàng trong kho (stock > 0).
      */
     public List<Product> getInStock() {
-        return products.stream()
+        return getAll().stream()
                 .filter(Product::isInStock)
                 .collect(Collectors.toList());
     }
@@ -145,7 +197,7 @@ public class ProductService {
         if (limit <= 0) {
             return Collections.emptyList();
         }
-        return products.stream()
+        return getAll().stream()
                 .sorted(Comparator.comparingLong(Product::getPrice).reversed())
                 .limit(limit)
                 .collect(Collectors.toList());
@@ -155,7 +207,7 @@ public class ProductService {
      * Gom nhóm các sản phẩm theo từng danh mục bằng Stream groupingBy (trả về Map).
      */
     public Map<String, List<Product>> groupByCategory() {
-        return products.stream()
+        return getAll().stream()
                 .collect(Collectors.groupingBy(
                         p -> p.getCategory() != null ? p.getCategory() : "Khác",
                         Collectors.toList()
@@ -166,7 +218,7 @@ public class ProductService {
      * Chuyển danh sách sản phẩm sang HashMap tra cứu nhanh theo ID: O(1).
      */
     public Map<Long, Product> getProductMapById() {
-        return products.stream()
+        return getAll().stream()
                 .collect(Collectors.toMap(
                         Product::getId,
                         p -> p,
@@ -179,7 +231,7 @@ public class ProductService {
      * Tính tổng giá trị toàn bộ kho hàng (Stream mapToDouble & sum).
      */
     public double calculateTotalInventoryValue() {
-        return products.stream()
+        return getAll().stream()
                 .mapToDouble(p -> (double) p.getPrice() * p.getStock())
                 .sum();
     }
@@ -291,11 +343,11 @@ public class ProductService {
     }
 
     public int count() {
-        return products.size();
+        return getAll().size();
     }
 
     public int size() {
-        return products.size();
+        return getAll().size();
     }
 
     public int loadFromCsv(Path path) {

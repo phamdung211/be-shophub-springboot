@@ -1,0 +1,286 @@
+package com.shophub.dao;
+
+import com.shophub.config.DbConnection;
+import com.shophub.model.Product;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * DAO thao tác trực tiếp với bảng products trong SQL Server (shophub_db) thông qua JDBC.
+ * Toàn bộ truy vấn sử dụng PreparedStatement và try-with-resources để chống SQL Injection và tránh rò rỉ kết nối.
+ */
+public class JdbcProductDao {
+
+    private static final String BASE_SELECT = """
+            SELECT p.id, p.title, p.description, p.price, p.discount_percentage,
+                   p.rating, p.stock, p.brand, p.thumbnail,
+                   c.name AS category_name
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            """;
+
+    /**
+     * Lấy toàn bộ sản phẩm từ SQL Server, sắp xếp theo id tăng dần.
+     */
+    public List<Product> findAll() {
+        String sql = BASE_SELECT + " ORDER BY p.id ASC";
+        List<Product> products = new ArrayList<>();
+
+        try (Connection conn = DbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                products.add(mapRowToProduct(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi truy vấn danh sách sản phẩm từ SQL Server.", e);
+        }
+        return products;
+    }
+
+    /**
+     * Tìm sản phẩm theo ID.
+     */
+    public Optional<Product> findById(Long id) {
+        if (id == null) {
+            return Optional.empty();
+        }
+        String sql = BASE_SELECT + " WHERE p.id = ?";
+
+        try (Connection conn = DbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.of(mapRowToProduct(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi tìm sản phẩm ID=" + id + " từ SQL Server.", e);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Tìm kiếm sản phẩm theo từ khóa trong tên (LIKE %keyword%).
+     */
+    public List<Product> searchByTitle(String keyword) {
+        String pattern = "%" + (keyword == null ? "" : keyword.trim()) + "%";
+        String sql = BASE_SELECT + " WHERE p.title LIKE ? ORDER BY p.id ASC";
+        List<Product> products = new ArrayList<>();
+
+        try (Connection conn = DbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setNString(1, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    products.add(mapRowToProduct(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi tìm kiếm sản phẩm với từ khóa: " + keyword, e);
+        }
+        return products;
+    }
+
+    /**
+     * Thêm mới sản phẩm vào bảng products và gán lại ID tự tăng từ IDENTITY(1,1).
+     */
+    public Product insert(Product product) {
+        if (product == null) {
+            throw new IllegalArgumentException("Sản phẩm thêm mới không được null.");
+        }
+        String sql = """
+                INSERT INTO products (category_id, title, description, price, discount_percentage, rating, stock, brand, thumbnail)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+
+        try (Connection conn = DbConnection.getConnection()) {
+            long categoryId = resolveCategoryId(conn, product.getCategory());
+
+            try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setLong(1, categoryId);
+                ps.setNString(2, product.getTitle());
+                ps.setNString(3, product.getDescription());
+                ps.setBigDecimal(4, BigDecimal.valueOf(product.getPrice()));
+                ps.setBigDecimal(5, BigDecimal.valueOf(product.getDiscountPercentage()));
+                ps.setBigDecimal(6, BigDecimal.valueOf(product.getRating()));
+                ps.setInt(7, product.getStock());
+                ps.setNString(8, product.getBrand());
+                ps.setString(9, product.getThumbnail());
+
+                int affected = ps.executeUpdate();
+                if (affected == 0) {
+                    throw new SQLException("Thêm sản phẩm thất bại, không có dòng nào được tạo.");
+                }
+
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        product.setId(keys.getLong(1));
+                    }
+                }
+            }
+            return product;
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi thêm sản phẩm vào SQL Server: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Cập nhật thông tin sản phẩm theo ID.
+     */
+    public boolean update(Product product) {
+        if (product == null || product.getId() == null) {
+            throw new IllegalArgumentException("Sản phẩm và ID không được null khi cập nhật.");
+        }
+        String sql = """
+                UPDATE products
+                SET category_id = ?, title = ?, description = ?, price = ?,
+                    discount_percentage = ?, rating = ?, stock = ?, brand = ?, thumbnail = ?
+                WHERE id = ?
+                """;
+
+        try (Connection conn = DbConnection.getConnection()) {
+            long categoryId = resolveCategoryId(conn, product.getCategory());
+
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, categoryId);
+                ps.setNString(2, product.getTitle());
+                ps.setNString(3, product.getDescription());
+                ps.setBigDecimal(4, BigDecimal.valueOf(product.getPrice()));
+                ps.setBigDecimal(5, BigDecimal.valueOf(product.getDiscountPercentage()));
+                ps.setBigDecimal(6, BigDecimal.valueOf(product.getRating()));
+                ps.setInt(7, product.getStock());
+                ps.setNString(8, product.getBrand());
+                ps.setString(9, product.getThumbnail());
+                ps.setLong(10, product.getId());
+
+                return ps.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi cập nhật sản phẩm ID=" + product.getId(), e);
+        }
+    }
+
+    /**
+     * Xóa sản phẩm theo ID.
+     */
+    public boolean deleteById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        String sql = "DELETE FROM products WHERE id = ?";
+
+        try (Connection conn = DbConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setLong(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new RuntimeException("Lỗi khi xóa sản phẩm ID=" + id, e);
+        }
+    }
+
+    /**
+     * Demo Transaction JDBC (COMMIT / ROLLBACK):
+     * Trừ tồn kho sản phẩm, nếu gặp lỗi ở bước sau sẽ rollback để giữ nguyên dữ liệu ban đầu.
+     */
+    public void deductStockWithTransaction(Long productId, int quantity, boolean simulateError) throws SQLException {
+        String sql = "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?";
+        Connection conn = null;
+
+        try {
+            conn = DbConnection.getConnection();
+            conn.setAutoCommit(false);
+
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, quantity);
+                ps.setLong(2, productId);
+                ps.setInt(3, quantity);
+
+                int updated = ps.executeUpdate();
+                if (updated == 0) {
+                    throw new SQLException("Không đủ tồn kho hoặc không tìm thấy sản phẩm ID=" + productId);
+                }
+            }
+
+            if (simulateError) {
+                throw new SQLException("Giả lập lỗi thanh toán ở bước tiếp theo -> kích hoạt ROLLBACK!");
+            }
+
+            conn.commit();
+        } catch (SQLException e) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    e.addSuppressed(rollbackEx);
+                }
+            }
+            throw e;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                    conn.close();
+                } catch (SQLException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * Tìm category_id theo tên danh mục; nếu chưa có thì lấy danh mục đầu tiên trong bảng categories.
+     */
+    private long resolveCategoryId(Connection conn, String categoryName) throws SQLException {
+        if (categoryName != null && !categoryName.isBlank()) {
+            String findSql = "SELECT TOP 1 id FROM categories WHERE name = ?";
+            try (PreparedStatement ps = conn.prepareStatement(findSql)) {
+                ps.setNString(1, categoryName.trim());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return rs.getLong("id");
+                    }
+                }
+            }
+        }
+
+        String fallbackSql = "SELECT TOP 1 id FROM categories ORDER BY id ASC";
+        try (PreparedStatement ps = conn.prepareStatement(fallbackSql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getLong("id");
+            }
+        }
+        throw new SQLException("Bảng categories chưa có dữ liệu. Vui lòng chạy seed data trước.");
+    }
+
+    private Product mapRowToProduct(ResultSet rs) throws SQLException {
+        long id = rs.getLong("id");
+        String title = rs.getNString("title");
+        String description = rs.getNString("description");
+        long price = rs.getBigDecimal("price").longValue();
+        double discount = rs.getBigDecimal("discount_percentage").doubleValue();
+        double rating = rs.getBigDecimal("rating").doubleValue();
+        int stock = rs.getInt("stock");
+        String brand = rs.getNString("brand");
+        String category = rs.getNString("category_name");
+        if (category == null || category.isBlank()) {
+            category = "Khác";
+        }
+        String thumbnail = rs.getString("thumbnail");
+
+        return new Product(id, title, description, price, discount, rating, stock, brand, category, thumbnail, new String[0]);
+    }
+}
