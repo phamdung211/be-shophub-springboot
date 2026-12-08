@@ -59,17 +59,21 @@ public class Day05Practice {
         Product sample = new Product(1L, "iPhone 15 Pro Max", 29_990_000L, 5.0, 45, "Điện thoại");
 
         // ApiResponse chứa 1 đối tượng đơn lẻ
-        ApiResponse<Product> singleResponse = ApiResponse.success(sample, "Lấy thông tin sản phẩm thành công");
+        ApiResponse<Product> singleResponse = ApiResponse.success(sample);
         System.out.println("1. Single Response (JSON Payload format):");
-        System.out.println("   -> Success: " + singleResponse.isSuccess());
+        System.out.println("   -> Status: " + singleResponse.getStatus());
         System.out.println("   -> Message: " + singleResponse.getMessage());
         System.out.println("   -> Data: " + singleResponse.getData().getTitle());
-        System.out.println("   -> Timestamp: " + singleResponse.getTimestamp());
+        System.out.println("   -> Description: " + singleResponse.getDescription());
 
         // ApiResponse thông báo lỗi
-        ApiResponse<Product> errorResponse = ApiResponse.error("Không tìm thấy sản phẩm yêu cầu");
+        ApiResponse<Product> errorResponse = ApiResponse.error(
+                "error.PRODUCT.notFound",
+                "Không tìm thấy sản phẩm yêu cầu");
         System.out.println("2. Error Response:");
-        System.out.println("   -> Success: " + errorResponse.isSuccess() + " | Msg: " + errorResponse.getMessage());
+        System.out.println("   -> Status: " + errorResponse.getStatus()
+                + " | Msg: " + errorResponse.getMessage()
+                + " | Desc: " + errorResponse.getDescription());
     }
 
     // =========================================================================
@@ -173,16 +177,24 @@ public class Day05Practice {
     @DisplayName("Kiểm tra ApiResponse<T> Generic chuẩn hóa phản hồi")
     void testApiResponseGeneric() {
         Product sample = new Product(100L, "Chuột Gaming", 500_000L, 0.0, 10, "Phụ kiện");
-        ApiResponse<Product> response = ApiResponse.success(sample, "Thành công");
+        ApiResponse<Product> response = ApiResponse.success(sample);
 
-        assertTrue(response.isSuccess());
-        assertEquals("Thành công", response.getMessage());
+        assertEquals(ApiResponse.STATUS_SUCCESS, response.getStatus());
+        assertNull(response.getMessage());
         assertEquals(sample, response.getData());
-        assertTrue(response.getTimestamp() > 0);
+        assertNull(response.getDescription());
 
-        ApiResponse<Void> err = ApiResponse.error("Có lỗi xảy ra");
-        assertFalse(err.isSuccess());
+        ApiResponse<Void> err = ApiResponse.error(
+                "error.INTEGRATE.subscriptionIsNotFound",
+                "Thông tin Gói tích hợp chưa chính xác");
+        assertEquals(ApiResponse.STATUS_ERROR, err.getStatus());
+        assertEquals("error.INTEGRATE.subscriptionIsNotFound", err.getMessage());
         assertNull(err.getData());
+        assertEquals("Thông tin Gói tích hợp chưa chính xác", err.getDescription());
+
+        ApiResponse<Void> sysErr = ApiResponse.error(504, "error.SYSTEM.timeout", "Hệ thống phản hồi chậm");
+        assertEquals(504, sysErr.getStatus());
+        assertNull(sysErr.getData());
     }
 
     @Test

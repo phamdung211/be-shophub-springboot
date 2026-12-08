@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,7 +20,7 @@ class ShopHubApplicationTests {
     void contextLoads() {
         assertNotNull(productController, "ProductController phải được Spring tạo Bean");
         ApiResponse<Integer> countResponse = productController.countProducts();
-        assertTrue(countResponse.isSuccess());
+        assertEquals(ApiResponse.STATUS_SUCCESS, countResponse.getStatus());
         assertTrue(countResponse.getData() > 0, "ProductService phải nạp được sản phẩm mẫu qua @PostConstruct");
     }
 

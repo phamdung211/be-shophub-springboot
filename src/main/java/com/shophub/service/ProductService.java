@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * Áp dụng Collection Framework (List, Map), Generics, Stream API, Optional và
  * đọc file CSV.
  */
-// @Service
+@Service
 public class ProductService {
 
     private final List<Product> products = new ArrayList<>();
