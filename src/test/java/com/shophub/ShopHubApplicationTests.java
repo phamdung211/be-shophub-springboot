@@ -1,13 +1,26 @@
 package com.shophub;
 
+import com.shophub.controller.ProductController;
+import com.shophub.model.ApiResponse;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 class ShopHubApplicationTests {
 
+    @Autowired
+    private ProductController productController;
+
     @Test
     void contextLoads() {
+        assertNotNull(productController, "ProductController phải được Spring tạo Bean");
+        ApiResponse<Integer> countResponse = productController.countProducts();
+        assertTrue(countResponse.isSuccess());
+        assertTrue(countResponse.getData() > 0, "ProductService phải nạp được sản phẩm mẫu qua @PostConstruct");
     }
 
 }

@@ -3,6 +3,8 @@ package com.shophub.service;
 import com.shophub.dao.JdbcProductDao;
 import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.Product;
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -25,8 +27,10 @@ import java.util.stream.Collectors;
 
 /**
  * Lớp dịch vụ quản lý danh mục sản phẩm ShopHub trên bộ nhớ.
- * Áp dụng Collection Framework (List, Map), Generics, Stream API, Optional và đọc file CSV.
+ * Áp dụng Collection Framework (List, Map), Generics, Stream API, Optional và
+ * đọc file CSV.
  */
+// @Service
 public class ProductService {
 
     private final List<Product> products = new ArrayList<>();
@@ -40,12 +44,23 @@ public class ProductService {
         this.jdbcProductDao = jdbcProductDao;
     }
 
+    /**
+     * Nạp dữ liệu sản phẩm mẫu từ classpath khi Spring khởi tạo Bean.
+     */
+    @PostConstruct
+    public void initSampleData() {
+        if (jdbcProductDao == null && products.isEmpty()) {
+            loadFromCsv("data/products.csv");
+        }
+    }
+
     public boolean isUsingDatabase() {
         return jdbcProductDao != null;
     }
 
     /**
-     * Lấy toàn bộ danh sách sản phẩm hiện có (từ SQL Server nếu dùng JDBC, hoặc bản sao RAM).
+     * Lấy toàn bộ danh sách sản phẩm hiện có (từ SQL Server nếu dùng JDBC, hoặc bản
+     * sao RAM).
      */
     public List<Product> getAll() {
         if (jdbcProductDao != null) {
@@ -70,7 +85,8 @@ public class ProductService {
     }
 
     /**
-     * Lấy sản phẩm theo ID. Nếu không tìm thấy, ném Custom Exception ProductNotFoundException.
+     * Lấy sản phẩm theo ID. Nếu không tìm thấy, ném Custom Exception
+     * ProductNotFoundException.
      */
     public Product getById(Long id) {
         return findById(id)
@@ -78,7 +94,8 @@ public class ProductService {
     }
 
     /**
-     * Thêm mới một sản phẩm (lưu vào SQL Server nếu dùng JDBC, hoặc thêm vào danh sách RAM).
+     * Thêm mới một sản phẩm (lưu vào SQL Server nếu dùng JDBC, hoặc thêm vào danh
+     * sách RAM).
      */
     public Product add(Product product) {
         if (product == null) {
@@ -132,7 +149,8 @@ public class ProductService {
     }
 
     /**
-     * Xóa sản phẩm theo ID (ném ngoại lệ ProductNotFoundException nếu không tìm thấy).
+     * Xóa sản phẩm theo ID (ném ngoại lệ ProductNotFoundException nếu không tìm
+     * thấy).
      */
     public boolean deleteById(Long id) {
         if (id == null) {
@@ -165,7 +183,8 @@ public class ProductService {
     }
 
     /**
-     * Tìm kiếm sản phẩm theo từ khóa (trong tiêu đề hoặc mô tả) không phân biệt hoa thường.
+     * Tìm kiếm sản phẩm theo từ khóa (trong tiêu đề hoặc mô tả) không phân biệt hoa
+     * thường.
      */
     public List<Product> search(String keyword) {
         if (keyword == null || keyword.isBlank()) {
@@ -210,8 +229,7 @@ public class ProductService {
         return getAll().stream()
                 .collect(Collectors.groupingBy(
                         p -> p.getCategory() != null ? p.getCategory() : "Khác",
-                        Collectors.toList()
-                ));
+                        Collectors.toList()));
     }
 
     /**
@@ -223,8 +241,7 @@ public class ProductService {
                         Product::getId,
                         p -> p,
                         (existing, replacement) -> existing,
-                        HashMap::new
-                ));
+                        HashMap::new));
     }
 
     /**
@@ -237,10 +254,13 @@ public class ProductService {
     }
 
     /**
-     * Nạp danh sách sản phẩm từ file CSV sử dụng try-with-resources và BufferedReader.
-     * Tự động bỏ qua dòng tiêu đề, bỏ qua dòng rỗng hoặc dòng dữ liệu lỗi mà không làm sập chương trình.
+     * Nạp danh sách sản phẩm từ file CSV sử dụng try-with-resources và
+     * BufferedReader.
+     * Tự động bỏ qua dòng tiêu đề, bỏ qua dòng rỗng hoặc dòng dữ liệu lỗi mà không
+     * làm sập chương trình.
      *
-     * @param resourceOrFilePath Đường dẫn file tương đối/tuyệt đối hoặc tên tài nguyên trong classpath
+     * @param resourceOrFilePath Đường dẫn file tương đối/tuyệt đối hoặc tên tài
+     *                           nguyên trong classpath
      * @return Số lượng sản phẩm nạp thành công
      */
     public int loadFromCsv(String resourceOrFilePath) {
@@ -263,7 +283,8 @@ public class ProductService {
                 }
 
                 // Dòng đầu tiên là header -> Bỏ qua
-                if (lineNumber == 1 && (trimmed.toLowerCase().startsWith("id,") || trimmed.toLowerCase().startsWith("id;"))) {
+                if (lineNumber == 1
+                        && (trimmed.toLowerCase().startsWith("id,") || trimmed.toLowerCase().startsWith("id;"))) {
                     continue;
                 }
 
@@ -310,7 +331,8 @@ public class ProductService {
     }
 
     /**
-     * Parse một dòng CSV thành đối tượng Product an toàn, bẫy lỗi NumberFormatException.
+     * Parse một dòng CSV thành đối tượng Product an toàn, bẫy lỗi
+     * NumberFormatException.
      */
     private Product parseCsvLine(String line, int lineNumber) {
         String[] parts = line.split(",", -1);
@@ -332,12 +354,15 @@ public class ProductService {
             String category = parts[8].trim();
             String thumbnail = parts[9].trim();
 
-            return new Product(id, title, description, price, discountPercentage, rating, stock, brand, category, thumbnail, new String[0]);
+            return new Product(id, title, description, price, discountPercentage, rating, stock, brand, category,
+                    thumbnail, new String[0]);
         } catch (NumberFormatException ex) {
-            System.err.printf("[Cảnh báo] Lỗi định dạng số tại dòng %d: %s (Chi tiết: %s)%n", lineNumber, line, ex.getMessage());
+            System.err.printf("[Cảnh báo] Lỗi định dạng số tại dòng %d: %s (Chi tiết: %s)%n", lineNumber, line,
+                    ex.getMessage());
             return null;
         } catch (IllegalArgumentException ex) {
-            System.err.printf("[Cảnh báo] Lỗi dữ liệu nghiệp vụ tại dòng %d: %s (%s)%n", lineNumber, line, ex.getMessage());
+            System.err.printf("[Cảnh báo] Lỗi dữ liệu nghiệp vụ tại dòng %d: %s (%s)%n", lineNumber, line,
+                    ex.getMessage());
             return null;
         }
     }
