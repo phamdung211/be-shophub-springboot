@@ -2,7 +2,12 @@ package com.shophub.dao;
 
 import com.shophub.config.DbConnection;
 import com.shophub.model.Product;
+import com.shophub.model.ProductCategory;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Repository;
+
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -17,12 +22,44 @@ import java.util.Optional;
  * DAO thao tác trực tiếp với bảng products trong SQL Server (shophub_db) thông qua JDBC.
  * Toàn bộ truy vấn sử dụng PreparedStatement và try-with-resources để chống SQL Injection và tránh rò rỉ kết nối.
  */
+@Repository
 public class JdbcProductDao {
+
+    private final DataSource dataSource;
+
+    public JdbcProductDao() {
+        this.dataSource = null;
+    }
+
+    @Autowired
+    public JdbcProductDao(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    private Connection openConnection() throws SQLException {
+        return dataSource == null ? DbConnection.getConnection() : dataSource.getConnection();
+    }
+
+
+    public List<ProductCategory> findCategories() {
+        String sql = "SELECT slug, name FROM categories ORDER BY name";
+        List<ProductCategory> categories = new ArrayList<>();
+        try (Connection conn = openConnection();
+             PreparedStatement statement = conn.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                categories.add(new ProductCategory(rows.getString("slug"), rows.getString("name")));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not load product categories", e);
+        }
+        return categories;
+    }
 
     private static final String BASE_SELECT = """
             SELECT p.id, p.title, p.description, p.price, p.discount_percentage,
                    p.rating, p.stock, p.brand, p.thumbnail,
-                   c.name AS category_name
+                   c.name AS category_name, c.slug AS category_slug
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             """;
@@ -34,7 +71,7 @@ public class JdbcProductDao {
         String sql = BASE_SELECT + " ORDER BY p.id ASC";
         List<Product> products = new ArrayList<>();
 
-        try (Connection conn = DbConnection.getConnection();
+        try (Connection conn = openConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
@@ -56,7 +93,7 @@ public class JdbcProductDao {
         }
         String sql = BASE_SELECT + " WHERE p.id = ?";
 
-        try (Connection conn = DbConnection.getConnection();
+        try (Connection conn = openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -79,7 +116,7 @@ public class JdbcProductDao {
         String sql = BASE_SELECT + " WHERE p.title LIKE ? ORDER BY p.id ASC";
         List<Product> products = new ArrayList<>();
 
-        try (Connection conn = DbConnection.getConnection();
+        try (Connection conn = openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setNString(1, pattern);
@@ -106,7 +143,7 @@ public class JdbcProductDao {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        try (Connection conn = DbConnection.getConnection()) {
+        try (Connection conn = openConnection()) {
             long categoryId = resolveCategoryId(conn, product.getCategory());
 
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -151,7 +188,7 @@ public class JdbcProductDao {
                 WHERE id = ?
                 """;
 
-        try (Connection conn = DbConnection.getConnection()) {
+        try (Connection conn = openConnection()) {
             long categoryId = resolveCategoryId(conn, product.getCategory());
 
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -182,7 +219,7 @@ public class JdbcProductDao {
         }
         String sql = "DELETE FROM products WHERE id = ?";
 
-        try (Connection conn = DbConnection.getConnection();
+        try (Connection conn = openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setLong(1, id);
@@ -201,7 +238,7 @@ public class JdbcProductDao {
         Connection conn = null;
 
         try {
-            conn = DbConnection.getConnection();
+            conn = openConnection();
             conn.setAutoCommit(false);
 
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -245,9 +282,10 @@ public class JdbcProductDao {
      */
     private long resolveCategoryId(Connection conn, String categoryName) throws SQLException {
         if (categoryName != null && !categoryName.isBlank()) {
-            String findSql = "SELECT TOP 1 id FROM categories WHERE name = ?";
+            String findSql = "SELECT TOP 1 id FROM categories WHERE name = ? OR slug = ?";
             try (PreparedStatement ps = conn.prepareStatement(findSql)) {
                 ps.setNString(1, categoryName.trim());
+                ps.setString(2, categoryName.trim());
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         return rs.getLong("id");
@@ -268,19 +306,20 @@ public class JdbcProductDao {
 
     private Product mapRowToProduct(ResultSet rs) throws SQLException {
         long id = rs.getLong("id");
-        String title = rs.getNString("title");
-        String description = rs.getNString("description");
+        String title = rs.getString("title");
+        String description = rs.getString("description");
         long price = rs.getBigDecimal("price").longValue();
-        double discount = rs.getBigDecimal("discount_percentage").doubleValue();
-        double rating = rs.getBigDecimal("rating").doubleValue();
+        double discount = rs.getDouble("discount_percentage");
+        double rating = rs.getDouble("rating");
         int stock = rs.getInt("stock");
-        String brand = rs.getNString("brand");
-        String category = rs.getNString("category_name");
+        String brand = rs.getString("brand");
+        String category = rs.getString(dataSource == null ? "category_name" : "category_slug");
         if (category == null || category.isBlank()) {
             category = "Khác";
         }
         String thumbnail = rs.getString("thumbnail");
 
-        return new Product(id, title, description, price, discount, rating, stock, brand, category, thumbnail, new String[0]);
+        String[] images = thumbnail == null || thumbnail.isBlank() ? new String[0] : new String[] { thumbnail };
+        return new Product(id, title, description, price, discount, rating, stock, brand, category, thumbnail, images);
     }
 }

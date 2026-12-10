@@ -2,6 +2,7 @@ package com.shophub.controller;
 
 import com.shophub.model.ApiResponse;
 import com.shophub.model.Product;
+import com.shophub.model.ProductCategory;
 import com.shophub.service.ProductService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +47,11 @@ public class ProductController {
             result = productService.getAll();
         }
         return ResponseEntity.ok(ApiResponse.success(result, "Lấy danh sách sản phẩm thành công"));
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<ProductCategory>> getCategories() {
+        return ApiResponse.success(productService.getCategories());
     }
 
     @GetMapping("/count")

@@ -3,7 +3,8 @@ package com.shophub.service;
 import com.shophub.dao.JdbcProductDao;
 import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.Product;
-import jakarta.annotation.PostConstruct;
+import com.shophub.model.ProductCategory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -40,18 +41,16 @@ public class ProductService {
         this.jdbcProductDao = null;
     }
 
+    @Autowired
     public ProductService(JdbcProductDao jdbcProductDao) {
         this.jdbcProductDao = jdbcProductDao;
     }
 
     /**
-     * Nạp dữ liệu sản phẩm mẫu từ classpath khi Spring khởi tạo Bean.
+     * Lấy danh mục hiển thị từ SQL Server.
      */
-    @PostConstruct
-    public void initSampleData() {
-        if (jdbcProductDao == null && products.isEmpty()) {
-            loadFromCsv("data/products.csv");
-        }
+    public List<ProductCategory> getCategories() {
+        return jdbcProductDao.findCategories();
     }
 
     public boolean isUsingDatabase() {
