@@ -1,5 +1,7 @@
 package com.shophub.controller;
 
+import com.shophub.exception.ApiRequestException;
+import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.ApiResponse;
 import com.shophub.model.Product;
 import com.shophub.model.ProductCategory;
@@ -18,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Optional;
+
 
 /**
  * Controller cung cấp REST API quản lý sản phẩm, áp dụng Spring MVC & Constructor Injection.
@@ -61,12 +63,8 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<Product>> getProductById(@PathVariable Long id) {
-        Optional<Product> productOpt = productService.findById(id);
-        if (productOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("error.PRODUCT.notFound", "Không tìm thấy sản phẩm với ID: " + id));
-        }
-        return ResponseEntity.ok(ApiResponse.success(productOpt.get()));
+        Product product = productService.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+        return ResponseEntity.ok(ApiResponse.success(product));
     }
 
     @PostMapping
@@ -74,15 +72,13 @@ public class ProductController {
         if (product == null || product.getId() == null
                 || product.getTitle() == null || product.getTitle().isBlank()
                 || product.getPrice() < 0) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error("error.PRODUCT.invalidInput",
-                            "Dữ liệu sản phẩm không hợp lệ (id, title không được rỗng và price >= 0)"));
+            throw new ApiRequestException(HttpStatus.BAD_REQUEST, "error.PRODUCT.invalidInput",
+                            "Dữ liệu sản phẩm không hợp lệ (id, title không được rỗng và price >= 0)");
         }
 
         if (productService.findById(product.getId()).isPresent()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(ApiResponse.error("error.PRODUCT.alreadyExists",
-                            "Sản phẩm với ID " + product.getId() + " đã tồn tại"));
+            throw new ApiRequestException(HttpStatus.CONFLICT, "error.PRODUCT.alreadyExists",
+                            "Sản phẩm với ID " + product.getId() + " đã tồn tại");
         }
 
         Product created = productService.add(product);
@@ -95,15 +91,13 @@ public class ProductController {
             @PathVariable Long id,
             @RequestBody(required = false) Product product) {
         if (productService.findById(id).isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("error.PRODUCT.notFound", "Không tìm thấy sản phẩm với ID: " + id));
+            throw new ProductNotFoundException(id);
         }
 
         if (product == null || product.getTitle() == null || product.getTitle().isBlank()
                 || product.getPrice() < 0) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(ApiResponse.error("error.PRODUCT.invalidInput",
-                            "Dữ liệu cập nhật không hợp lệ (title không được rỗng và price >= 0)"));
+            throw new ApiRequestException(HttpStatus.BAD_REQUEST, "error.PRODUCT.invalidInput",
+                            "Dữ liệu cập nhật không hợp lệ (title không được rỗng và price >= 0)");
         }
 
         product.setId(id);
@@ -114,8 +108,7 @@ public class ProductController {
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteProduct(@PathVariable Long id) {
         if (productService.findById(id).isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("error.PRODUCT.notFound", "Không tìm thấy sản phẩm với ID: " + id));
+            throw new ProductNotFoundException(id);
         }
 
         productService.removeById(id);

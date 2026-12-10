@@ -1,6 +1,12 @@
 package com.shophub;
 
 import com.shophub.controller.ProductController;
+import com.shophub.entity.ProductReviewEntity;
+import com.shophub.repository.ProductRepository;
+import com.shophub.repository.ProductReviewRepository;
+import com.shophub.repository.UserRepository;
+import jakarta.persistence.EntityManager;
+import org.springframework.transaction.annotation.Transactional;
 import com.shophub.model.ApiResponse;
 import com.shophub.model.Product;
 import com.shophub.model.ProductCategory;
@@ -34,6 +40,39 @@ class ShopHubApplicationTests {
         List<Product> products = productController.getAllProducts("dien-thoai", null).getBody().getData();
         assertTrue(!products.isEmpty());
         assertTrue(products.stream().allMatch(product -> "dien-thoai".equals(product.getCategory())));
+    }
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ProductReviewRepository reviewRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    @Transactional
+    void savesAndReadsReviewThroughJpa() {
+        var product = productRepository.findById(1L).orElseThrow();
+        var user = userRepository.findById(2L).orElseThrow();
+        assertNotNull(product.getCategory().getSlug());
+
+        var review = new ProductReviewEntity();
+        review.setProduct(product);
+        review.setUser(user);
+        review.setRating((short) 5);
+        review.setComment("Đánh giá kiểm thử");
+        Long id = reviewRepository.saveAndFlush(review).getId();
+        entityManager.clear();
+
+        var savedReview = reviewRepository.findByProduct_IdOrderByCreatedAtDesc(product.getId())
+                .stream().filter(item -> id.equals(item.getId())).findFirst().orElseThrow();
+        assertEquals("Đánh giá kiểm thử", savedReview.getComment());
+        assertNotNull(savedReview.getCreatedAt());
     }
 
 }

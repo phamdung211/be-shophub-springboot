@@ -1,6 +1,7 @@
 package com.shophub;
 
 import com.shophub.controller.ProductController;
+import com.shophub.exception.ApiExceptionHandler;
 import com.shophub.model.Product;
 import com.shophub.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,9 @@ class ProductControllerTest {
         productService = new ProductService();
         productService.add(new Product(1L, "iPhone 15 Pro", 29_990_000L, 5.0, 10, "Điện thoại"));
         productService.add(new Product(2L, "MacBook Pro M3", 39_990_000L, 0.0, 5, "Laptop"));
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(productService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(productService))
+                .setControllerAdvice(new ApiExceptionHandler())
+                .build();
     }
 
     @Test
@@ -140,4 +143,17 @@ class ProductControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(1));
     }
+    @Test
+    void malformedRequestsUseTheCommonErrorResponse() throws Exception {
+        mockMvc.perform(get("/api/products/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(1))
+                .andExpect(jsonPath("$.message").value("error.HTTP.400"));
+
+        mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(1))
+                .andExpect(jsonPath("$.message").value("error.HTTP.400"));
+    }
+
 }

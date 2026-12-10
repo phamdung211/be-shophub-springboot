@@ -3,11 +3,9 @@ package com.shophub.model;
 /**
  * Lớp generic ApiResponse bọc kết quả trả về của các RESTful API.
  * Chuẩn hóa format giao tiếp giữa Spring Boot Backend và Frontend ShopHub:
- * - Thành công: status = 0, message = null, data = payload, description = null
- * - Lỗi đã xử lý: status = 1 (HTTP 200), message = mã lỗi, data = null,
- * description = mô tả lỗi
- * - Lỗi hệ thống / timeout: status = mã lỗi riêng, message = mã lỗi, data =
- * null, description = mô tả lỗi
+ * - Thành công: status = 0, data chứa kết quả, message có thể có thông báo.
+ * - Lỗi: status = 1, message là mã lỗi, description là mô tả, data = null.
+ * Mã HTTP biểu thị kết quả của yêu cầu.
  *
  * @param <T> Kiểu dữ liệu chứa trong payload (Product, List<Product>, User,
  *            etc.)
