@@ -1,5 +1,6 @@
 package com.shophub.model;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 
 /**
@@ -12,7 +13,7 @@ public class Product extends BaseEntity {
 
     private String title;
     private String description;
-    private long price;
+    private BigDecimal price = BigDecimal.ZERO;
     private double discountPercentage;
     private double rating;
     private int stock;
@@ -69,11 +70,19 @@ public class Product extends BaseEntity {
     }
 
     public long getPrice() {
-        return price;
+        return price.longValue();
     }
 
     public void setPrice(long price) {
-        if (price < 0) {
+        setExactPrice(BigDecimal.valueOf(price));
+    }
+
+    public BigDecimal getExactPrice() {
+        return price;
+    }
+
+    public void setExactPrice(BigDecimal price) {
+        if (price.signum() < 0) {
             throw new IllegalArgumentException("Giá sản phẩm không được âm: " + price);
         }
         this.price = price;
@@ -151,7 +160,7 @@ public class Product extends BaseEntity {
      * Tính đơn giá thực tế sau khi trừ phần trăm khuyến mãi.
      */
     public long getDiscountedPrice() {
-        return Math.round(price * (1.0 - discountPercentage / 100.0));
+        return Math.round(getPrice() * (1.0 - discountPercentage / 100.0));
     }
 
     public boolean isInStock() {

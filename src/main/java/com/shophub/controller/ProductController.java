@@ -1,11 +1,12 @@
 package com.shophub.controller;
 
-import com.shophub.exception.ApiRequestException;
-import com.shophub.exception.ProductNotFoundException;
+import com.shophub.dto.ProductDto;
+import com.shophub.dto.ProductWriteRequest;
 import com.shophub.model.ApiResponse;
 import com.shophub.model.Product;
 import com.shophub.model.ProductCategory;
 import com.shophub.service.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -37,7 +38,7 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Product>>> getAllProducts(
+    public ResponseEntity<ApiResponse<List<ProductDto>>> getAllProducts(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String keyword) {
         List<Product> result;
@@ -48,7 +49,8 @@ public class ProductController {
         } else {
             result = productService.getAll();
         }
-        return ResponseEntity.ok(ApiResponse.success(result, "Lấy danh sách sản phẩm thành công"));
+        return ResponseEntity.ok(ApiResponse.success(result.stream().map(ProductDto::from).toList(),
+                "Lấy danh sách sản phẩm thành công"));
     }
 
     @GetMapping("/categories")
@@ -62,56 +64,28 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Product>> getProductById(@PathVariable Long id) {
-        Product product = productService.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
-        return ResponseEntity.ok(ApiResponse.success(product));
+    public ResponseEntity<ApiResponse<ProductDto>> getProductById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(ProductDto.from(productService.getById(id))));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Product>> createProduct(@RequestBody(required = false) Product product) {
-        if (product == null || product.getId() == null
-                || product.getTitle() == null || product.getTitle().isBlank()
-                || product.getPrice() < 0) {
-            throw new ApiRequestException(HttpStatus.BAD_REQUEST, "error.PRODUCT.invalidInput",
-                            "Dữ liệu sản phẩm không hợp lệ (id, title không được rỗng và price >= 0)");
-        }
-
-        if (productService.findById(product.getId()).isPresent()) {
-            throw new ApiRequestException(HttpStatus.CONFLICT, "error.PRODUCT.alreadyExists",
-                            "Sản phẩm với ID " + product.getId() + " đã tồn tại");
-        }
-
-        Product created = productService.add(product);
+    public ResponseEntity<ApiResponse<ProductDto>> createProduct(@Valid @RequestBody ProductWriteRequest request) {
+        ProductDto created = ProductDto.from(productService.createProduct(request));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(created, "Tạo mới sản phẩm thành công"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Product>> updateProduct(
+    public ResponseEntity<ApiResponse<ProductDto>> updateProduct(
             @PathVariable Long id,
-            @RequestBody(required = false) Product product) {
-        if (productService.findById(id).isEmpty()) {
-            throw new ProductNotFoundException(id);
-        }
-
-        if (product == null || product.getTitle() == null || product.getTitle().isBlank()
-                || product.getPrice() < 0) {
-            throw new ApiRequestException(HttpStatus.BAD_REQUEST, "error.PRODUCT.invalidInput",
-                            "Dữ liệu cập nhật không hợp lệ (title không được rỗng và price >= 0)");
-        }
-
-        product.setId(id);
-        productService.update(product);
-        return ResponseEntity.ok(ApiResponse.success(product, "Cập nhật sản phẩm thành công"));
+            @Valid @RequestBody ProductWriteRequest request) {
+        ProductDto updated = ProductDto.from(productService.updateProduct(id, request));
+        return ResponseEntity.ok(ApiResponse.success(updated, "Cập nhật sản phẩm thành công"));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteProduct(@PathVariable Long id) {
-        if (productService.findById(id).isEmpty()) {
-            throw new ProductNotFoundException(id);
-        }
-
-        productService.removeById(id);
+        productService.deleteById(id);
         return ResponseEntity.ok(ApiResponse.success(null, "Xóa sản phẩm thành công"));
     }
 }

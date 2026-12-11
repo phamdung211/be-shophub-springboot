@@ -1,0 +1,517 @@
+{
+  "info": {
+    "name": "ShopHub — Ngày 13",
+    "description": "Chạy các request theo thứ tự trong mỗi nhóm. Nhóm hồ sơ yêu cầu tài khoản mẫu dev có ID được cấu hình hoặc principal đã xác thực.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "categorySlug",
+      "value": "dien-thoai"
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "profileEmail",
+      "value": ""
+    },
+    {
+      "key": "profileUsername",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sản phẩm và danh mục",
+      "item": [
+        {
+          "name": "Lấy danh mục",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/categories"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data).to.be.an('array').and.not.be.empty;",
+                  "    const category = response.data.find(item => item.slug === pm.collectionVariables.get('categorySlug')) || response.data[0];",
+                  "    pm.expect(category.name).to.be.a('string');",
+                  "    pm.collectionVariables.set('categorySlug', category.slug);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy danh sách",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tạo sản phẩm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tai nghe Bluetooth\",\n  \"description\": \"Tai nghe không dây dùng hằng ngày.\",\n  \"price\": 490000,\n  \"discountPercentage\": 10,\n  \"stock\": 12,\n  \"brand\": \"ShopHub\",\n  \"category\": \"{{categorySlug}}\",\n  \"thumbnail\": \"https://example.com/thumbnail.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 và envelope\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data.id).to.be.a('number');",
+                  "    pm.expect(response.data.images).to.be.an('array');",
+                  "    pm.collectionVariables.set('productId', response.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lọc theo danh mục",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products?category={{categorySlug}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    const slug = pm.collectionVariables.get('categorySlug');",
+                  "    const productId = pm.collectionVariables.get('productId');",
+                  "    pm.expect(response.data.every(product => product.category === slug)).to.equal(true);",
+                  "    pm.expect(response.data.some(product => String(product.id) === String(productId))).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xem chi tiết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sửa sản phẩm",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/products/{{productId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tai nghe Bluetooth\",\n  \"description\": \"Tai nghe không dây dùng hằng ngày.\",\n  \"price\": 490000,\n  \"discountPercentage\": 10,\n  \"stock\": 18,\n  \"brand\": \"ShopHub\",\n  \"category\": \"{{categorySlug}}\",\n  \"thumbnail\": \"https://example.com/thumbnail.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đọc lại sau khi sửa",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data.stock).to.equal(18);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giá bằng 0",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tai nghe Bluetooth\",\n  \"description\": \"Tai nghe không dây dùng hằng ngày.\",\n  \"price\": 0,\n  \"discountPercentage\": 10,\n  \"stock\": 12,\n  \"brand\": \"ShopHub\",\n  \"category\": \"{{categorySlug}}\",\n  \"thumbnail\": \"https://example.com/thumbnail.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 và envelope\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(1);",
+                  "    pm.expect(response.description).to.include('price:');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tồn kho lẻ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tai nghe Bluetooth\",\n  \"description\": \"Tai nghe không dây dùng hằng ngày.\",\n  \"price\": 490000,\n  \"discountPercentage\": 10,\n  \"stock\": 1.5,\n  \"brand\": \"ShopHub\",\n  \"category\": \"{{categorySlug}}\",\n  \"thumbnail\": \"https://example.com/thumbnail.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 và envelope\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(1);",
+                  "    pm.expect(response.description).to.include('stock:');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Danh mục sai",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tai nghe Bluetooth\",\n  \"description\": \"Tai nghe không dây dùng hằng ngày.\",\n  \"price\": 490000,\n  \"discountPercentage\": 10,\n  \"stock\": 12,\n  \"brand\": \"ShopHub\",\n  \"category\": \"day-13-invalid-category\",\n  \"thumbnail\": \"https://example.com/thumbnail.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 và envelope\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(1);",
+                  "    pm.expect(response.message).to.equal('error.PRODUCT.invalidCategory');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Xóa sản phẩm đã tạo",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đọc sau khi xóa",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 và envelope\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Hồ sơ tài khoản thử nghiệm",
+      "item": [
+        {
+          "name": "Xem hồ sơ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data).not.to.have.property('passwordHash');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cập nhật hồ sơ",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Linh\",\n  \"lastName\": \"Nguyen\",\n  \"email\": \"{{profileEmail}}\",\n  \"username\": \"{{profileUsername}}\",\n  \"phone\": \"0912345678\",\n  \"image\": \"https://example.com/avatar.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đọc lại hồ sơ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 và envelope\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(0);",
+                  "    pm.expect(response.data.firstName).to.equal('Linh');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Email sai",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/users/me",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Linh\",\n  \"lastName\": \"Nguyen\",\n  \"email\": \"invalid\",\n  \"username\": \"{{profileUsername}}\",\n  \"phone\": \"0912345678\",\n  \"image\": \"https://example.com/avatar.jpg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 và envelope\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response.status).to.equal(1);",
+                  "    pm.expect(response.description).to.include('email:');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.shophub;
 
 import com.shophub.controller.ProductController;
+import com.shophub.dto.ProductDto;
 import com.shophub.entity.ProductReviewEntity;
 import com.shophub.repository.ProductRepository;
 import com.shophub.repository.ProductReviewRepository;
@@ -8,7 +9,6 @@ import com.shophub.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 import com.shophub.model.ApiResponse;
-import com.shophub.model.Product;
 import com.shophub.model.ProductCategory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,9 +37,9 @@ class ShopHubApplicationTests {
         assertEquals(ApiResponse.STATUS_SUCCESS, categories.getStatus());
         assertTrue(categories.getData().stream().anyMatch(category -> "dien-thoai".equals(category.slug())));
 
-        List<Product> products = productController.getAllProducts("dien-thoai", null).getBody().getData();
+        List<ProductDto> products = productController.getAllProducts("dien-thoai", null).getBody().getData();
         assertTrue(!products.isEmpty());
-        assertTrue(products.stream().allMatch(product -> "dien-thoai".equals(product.getCategory())));
+        assertTrue(products.stream().allMatch(product -> "dien-thoai".equals(product.category())));
     }
 
     @Autowired

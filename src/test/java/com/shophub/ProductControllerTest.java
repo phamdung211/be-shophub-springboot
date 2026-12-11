@@ -68,10 +68,13 @@ class ProductControllerTest {
                 {
                     "id": 3,
                     "title": "Tai nghe Sony",
-                    "price": 7490000,
+                    "description": "Tai nghe không dây",
+                    "price": 7490000.50,
                     "discountPercentage": 10.0,
                     "stock": 20,
-                    "category": "Âm thanh"
+                    "category": "Laptop",
+                    "brand": "Sony",
+                    "thumbnail": "https://example.com/sony.jpg"
                 }
                 """;
 
@@ -80,7 +83,10 @@ class ProductControllerTest {
                         .content(newProductJson))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(0))
-                .andExpect(jsonPath("$.data.id").value(3));
+                .andExpect(jsonPath("$.data.id").value(3))
+                .andExpect(jsonPath("$.data.category").value("Laptop"))
+                .andExpect(jsonPath("$.data.price").value(7490000.5))
+                .andExpect(jsonPath("$.data.images[0]").value("https://example.com/sony.jpg"));
 
         // Trùng ID -> 409 Conflict
         mockMvc.perform(post("/api/products")
@@ -102,7 +108,13 @@ class ProductControllerTest {
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(1))
-                .andExpect(jsonPath("$.message").value("error.PRODUCT.invalidInput"));
+                .andExpect(jsonPath("$.message").value("error.VALIDATION.invalidInput"));
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(newProductJson.replace("\"stock\": 20", "\"stock\": 1.5")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.description").value(org.hamcrest.Matchers.containsString("stock:")));
     }
 
     @Test
@@ -111,10 +123,13 @@ class ProductControllerTest {
         String updateJson = """
                 {
                     "title": "iPhone 15 Pro Max",
+                    "description": "Điện thoại thông minh",
                     "price": 32990000,
                     "discountPercentage": 5.0,
                     "stock": 15,
-                    "category": "Điện thoại"
+                    "category": "Điện thoại",
+                    "brand": "Apple",
+                    "thumbnail": "https://example.com/iphone.jpg"
                 }
                 """;
 

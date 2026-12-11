@@ -57,7 +57,7 @@ public class JdbcProductDao {
     }
 
     private static final String BASE_SELECT = """
-            SELECT p.id, p.title, p.description, p.price, p.discount_percentage,
+            SELECT p.id, p.title, p.description, p.price, p.discount_percentage, p.created_at,
                    p.rating, p.stock, p.brand, p.thumbnail,
                    c.name AS category_name, c.slug AS category_slug
             FROM products p
@@ -150,7 +150,7 @@ public class JdbcProductDao {
                 ps.setLong(1, categoryId);
                 ps.setNString(2, product.getTitle());
                 ps.setNString(3, product.getDescription());
-                ps.setBigDecimal(4, BigDecimal.valueOf(product.getPrice()));
+                ps.setBigDecimal(4, product.getExactPrice());
                 ps.setBigDecimal(5, BigDecimal.valueOf(product.getDiscountPercentage()));
                 ps.setBigDecimal(6, BigDecimal.valueOf(product.getRating()));
                 ps.setInt(7, product.getStock());
@@ -195,7 +195,7 @@ public class JdbcProductDao {
                 ps.setLong(1, categoryId);
                 ps.setNString(2, product.getTitle());
                 ps.setNString(3, product.getDescription());
-                ps.setBigDecimal(4, BigDecimal.valueOf(product.getPrice()));
+                ps.setBigDecimal(4, product.getExactPrice());
                 ps.setBigDecimal(5, BigDecimal.valueOf(product.getDiscountPercentage()));
                 ps.setBigDecimal(6, BigDecimal.valueOf(product.getRating()));
                 ps.setInt(7, product.getStock());
@@ -308,7 +308,7 @@ public class JdbcProductDao {
         long id = rs.getLong("id");
         String title = rs.getString("title");
         String description = rs.getString("description");
-        long price = rs.getBigDecimal("price").longValue();
+        BigDecimal price = rs.getBigDecimal("price");
         double discount = rs.getDouble("discount_percentage");
         double rating = rs.getDouble("rating");
         int stock = rs.getInt("stock");
@@ -320,6 +320,12 @@ public class JdbcProductDao {
         String thumbnail = rs.getString("thumbnail");
 
         String[] images = thumbnail == null || thumbnail.isBlank() ? new String[0] : new String[] { thumbnail };
-        return new Product(id, title, description, price, discount, rating, stock, brand, category, thumbnail, images);
+        Product product = new Product(id, title, description, 0, discount, rating, stock, brand, category, thumbnail, images);
+        product.setExactPrice(price);
+        var createdAt = rs.getTimestamp("created_at");
+        if (createdAt != null) {
+            product.setCreatedAt(createdAt.toLocalDateTime());
+        }
+        return product;
     }
 }

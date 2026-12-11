@@ -1,10 +1,13 @@
 package com.shophub.service;
 
 import com.shophub.dao.JdbcProductDao;
+import com.shophub.dto.ProductWriteRequest;
+import com.shophub.exception.ApiRequestException;
 import com.shophub.exception.ProductNotFoundException;
 import com.shophub.model.Product;
 import com.shophub.model.ProductCategory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -50,7 +53,58 @@ public class ProductService {
      * Lấy danh mục hiển thị từ SQL Server.
      */
     public List<ProductCategory> getCategories() {
-        return jdbcProductDao.findCategories();
+        if (jdbcProductDao != null) {
+            return jdbcProductDao.findCategories();
+        }
+        return products.stream().map(Product::getCategory).distinct()
+                .map(category -> new ProductCategory(category, category)).toList();
+    }
+
+    public Product createProduct(ProductWriteRequest request) {
+        Product product = new Product();
+        applyProductFields(product, request);
+        if (jdbcProductDao == null && request.id() != null && findById(request.id()).isPresent()) {
+            throw new ApiRequestException(HttpStatus.CONFLICT, "error.PRODUCT.alreadyExists",
+                    "Sản phẩm với ID " + request.id() + " đã tồn tại");
+        }
+        if (jdbcProductDao == null) {
+            Long id = request.id();
+            if (id == null) {
+                id = products.stream().mapToLong(Product::getId).max().orElse(0) + 1;
+            }
+            product.setId(id);
+        }
+        Product saved = add(product);
+        return jdbcProductDao == null ? saved : getById(saved.getId());
+    }
+
+    public Product updateProduct(Long id, ProductWriteRequest request) {
+        Product current = getById(id);
+        Product product = new Product();
+        product.setId(id);
+        product.setCreatedAt(current.getCreatedAt());
+        product.setRating(current.getRating());
+        applyProductFields(product, request);
+        if (!update(product)) {
+            throw new ProductNotFoundException(id);
+        }
+        return product;
+    }
+
+    private void applyProductFields(Product product, ProductWriteRequest request) {
+        String category = getCategories().stream().map(ProductCategory::slug)
+                .filter(slug -> slug.equalsIgnoreCase(request.category().trim()))
+                .findFirst().orElseThrow(() -> new ApiRequestException(HttpStatus.BAD_REQUEST,
+                        "error.PRODUCT.invalidCategory", "category: Danh mục không tồn tại"));
+        product.setTitle(request.title());
+        product.setDescription(request.description());
+        product.setExactPrice(request.price());
+        product.setDiscountPercentage(request.discountPercentage().doubleValue());
+        product.setStock(request.stock().intValueExact());
+        product.setBrand(request.brand());
+        product.setCategory(category);
+        product.setThumbnail(request.thumbnail());
+        product.setImages(new String[]{request.thumbnail()});
     }
 
     public boolean isUsingDatabase() {
